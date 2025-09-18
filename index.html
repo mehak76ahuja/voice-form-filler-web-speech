@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Voice Form (No React)</title>
+  <style>
+    :root { font-family: system-ui, Arial; }
+    .wrap { max-width: 720px; margin: 40px auto; padding: 16px; }
+    .form { display: grid; gap: 12px; }
+    label { display: grid; gap: 6px; font-weight: 600; }
+    input { padding: 12px; border: 1px solid #ddd; border-radius: 8px; }
+    .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    button { padding: 10px 14px; border-radius: 10px; border: 1px solid #ddd; background: #fafafa; cursor: pointer; }
+    .hint { color: #555; }
+    pre { background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Voice-Fill Form</h1>
+    <p class="hint">Say: “My name is Jane Doe”, “My phone number is 9876543210”, “I address is 221B Baker Street”, “Submit form”.</p>
+
+    <form id="form" class="form">
+      <label>Name <input id="name" placeholder="Full name" /></label>
+      <label>Phone <input id="phone" placeholder="Phone number" /></label>
+      <label>Address <input id="address" placeholder="Street, City, Country" /></label>
+
+      <div class="actions">
+        <button type="button" id="listen">Start Listening</button>
+        <button type="button" id="clear">Clear</button>
+        <button type="submit">Submit</button>
+      </div>
+    </form>
+
+    <pre id="preview"></pre>
+  </div>
+
+  <script>
+    const form = document.getElementById("form");
+    const nameEl = document.getElementById("name");
+    const phoneEl = document.getElementById("phone");
+    const addrEl = document.getElementById("address");
+    const listenBtn = document.getElementById("listen");
+    const clearBtn = document.getElementById("clear");
+    const preview = document.getElementById("preview");
+
+    // show form state
+    function renderPreview() {
+      preview.textContent = JSON.stringify({
+        name: nameEl.value, phone: phoneEl.value, address: addrEl.value
+      }, null, 2);
+    }
+    form.addEventListener("input", renderPreview);
+    renderPreview();
+
+    // Web Speech API
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec = null;
+    if (SR) {
+      rec = new SR();
+      rec.lang = "en-IN";           // or "en-US"
+      rec.continuous = false;       // one-shot
+      rec.interimResults = false;
+
+      rec.onresult = (e) => {
+        const text = Array.from(e.results).map(r => r[0].transcript).join(" ").trim();
+        let m;
+        if (m = text.match(/(?:my )?name is (.+)$/i)) nameEl.value = m[1].trim();
+        if (m = text.match(/(?:my )?phone(?: number)? is ([\d\-\s\(\)\+]+)/i)) phoneEl.value = m[1].replace(/\s+/g, "");
+        if (m = text.match(/(?:my )?(address|location) is (.+)$/i)) addrEl.value = m[2].trim();
+        if (/submit( form)?$/i.test(text)) form.requestSubmit();
+        if (/clear( form)?$/i.test(text)) { nameEl.value = phoneEl.value = addrEl.value = ""; }
+        renderPreview();
+      };
+
+      rec.onerror = (e) => console.warn("Speech error:", e.error);
+    }
+
+    listenBtn.onclick = () => {
+      if (!rec) return alert("SpeechRecognition not supported. Try Chrome/Edge.");
+      if (listenBtn.dataset.state === "on") { rec.stop(); listenBtn.dataset.state="off"; listenBtn.textContent="Start Listening"; }
+      else { rec.start(); listenBtn.dataset.state="on"; listenBtn.textContent="Stop Listening"; }
+    };
+
+    clearBtn.onclick = () => { nameEl.value = phoneEl.value = addrEl.value = ""; renderPreview(); };
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      alert("Submitted:\n" + JSON.stringify({
+        name: nameEl.value, phone: phoneEl.value, address: addrEl.value
+      }, null, 2));
+    });
+  </script>
+</body>
+</html>
